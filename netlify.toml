@@ -4,6 +4,11 @@
   # caches, notes, helper scripts, backups) so they can't be downloaded from the
   # site. Only affects Netlify's build copy — the repo keeps every file.
   command = "rm -rf *.py *.parquet *.gz *.md *.ps1 *.bat *.gs requirements.txt etf_list.json etf_list_all.json yf_profiles.json etf_derived.json __pycache__ composition backup_* 'US ETF Spreadsheet Dashboard'"
+  # Skip the deploy (no Netlify credits used) when a push changes ONLY engine
+  # files: Python scripts, GitHub workflows, notes, requirements.txt. Any change
+  # to a website file (HTML/JS/CSS/images/netlify.toml) still deploys as normal.
+  # (git diff --quiet exits 0 = nothing else changed = skip.)
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':(exclude)*.py' ':(exclude).github/' ':(exclude)*.md' ':(exclude)requirements.txt'"
 
 # ── Data proxied from Supabase Storage (public "site-data" bucket) ──
 # The site still requests these files at the same paths; Netlify fetches them
@@ -45,6 +50,14 @@
 [[redirects]]
   from = "/details/*"
   to = "https://gjpjhslkxdkxffeipumh.supabase.co/storage/v1/object/public/site-data/details/:splat"
+  status = 200
+  force = true
+
+# Full holdings list per ETF (holdings/{SYMBOL}.json, written by holdings_engine.py)
+# — read by the Portfolio Builder for look-through and overlap.
+[[redirects]]
+  from = "/holdings/*"
+  to = "https://gjpjhslkxdkxffeipumh.supabase.co/storage/v1/object/public/site-data/holdings/:splat"
   status = 200
   force = true
 

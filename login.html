@@ -410,13 +410,14 @@
                 return;
             }
 
-            const result = Auth.login(uid, pass);
-            if (result.success) {
-                window.location.href = 'index.html';
-            } else {
-                err.innerText = result.message;
-                err.style.display = 'block';
-            }
+            Promise.resolve(Auth.login(uid, pass)).then(function (result) {
+                if (result.success) {
+                    window.location.href = 'index.html';
+                } else {
+                    err.innerText = result.message;
+                    err.style.display = 'block';
+                }
+            });
         }
 
         // Initialize

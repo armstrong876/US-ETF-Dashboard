@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portfolio Builder | Armstrong Capital</title>
+  <meta name="description" content="Build a client investment plan from the Armstrong 80-fund universe and export it as a PDF." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=1.4" />
+  <link rel="stylesheet" href="portfolio.css?v=1.0" />
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="auth.js"></script>
+  <script src="portfolio-engine.js?v=1.0"></script>
+  <script src="portfolio-builder.js?v=1.0" defer></script>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <div class="brand" style="display: flex; align-items: center; gap: 12px;">
+      <img src="armstrong_logo.jpg" alt="Armstrong Capital Logo" style="height: 38px; width: auto; object-fit: contain; border-radius: 4px; background: white; padding: 2px;" />
+      <div class="brand-text">
+        <span class="brand-name">Portfolio Builder</span>
+        <span class="brand-sub">New Investment Plan</span>
+      </div>
+    </div>
+    <div class="header-meta">
+      <a class="pb-nav-link" href="index.html">&larr; Dashboard</a>
+      <button id="themeToggleBtn" class="pb-ghost-btn" type="button">Theme</button>
+      <div class="meta-pill" id="pbAsOf">Prices as of: —</div>
+      <button class="pb-ghost-btn pb-logout" type="button" onclick="Auth.logout()">Logout</button>
+    </div>
+  </div>
+</header>
+
+<main class="pb-main">
+
+  <form id="pbForm" class="pb-form" autocomplete="off" onsubmit="return false;">
+
+    <!-- 1. Client -->
+    <section class="pb-card">
+      <h2 class="pb-card-title"><span class="pb-step">1</span>Client</h2>
+      <div class="pb-grid">
+        <label class="pb-field"><span>Salutation</span>
+          <select id="salutation"><option>Mr.</option><option>Ms.</option><option>Mrs.</option><option>Dr.</option></select>
+        </label>
+        <label class="pb-field pb-span2"><span>Client name <em>required</em></span>
+          <input id="clientName" type="text" maxlength="80" placeholder="Full name" />
+        </label>
+        <label class="pb-field"><span>Date of birth <em>optional</em></span>
+          <input id="dob" type="date" />
+        </label>
+        <label class="pb-field"><span>Risk profile</span>
+          <select id="risk"><option>Conservative</option><option>Moderate</option><option selected>Medium to Aggressive</option><option>Aggressive</option></select>
+        </label>
+        <label class="pb-field"><span>Time horizon</span>
+          <select id="horizon"><option>Short term</option><option>Medium term</option><option selected>Long term</option></select>
+        </label>
+        <label class="pb-field"><span>Report date</span>
+          <input id="reportDate" type="date" />
+        </label>
+        <label class="pb-field pb-span2"><span>Prepared by</span>
+          <input id="preparedBy" type="text" maxlength="60" placeholder="Advisor name" />
+        </label>
+      </div>
+    </section>
+
+    <!-- 2. Funds and weights -->
+    <section class="pb-card">
+      <h2 class="pb-card-title"><span class="pb-step">2</span>Funds and weights</h2>
+      <div class="pb-add-row">
+        <input id="fundSearch" type="text" list="fundList" placeholder="Search the 80 universe funds by ticker or name" />
+        <datalist id="fundList"></datalist>
+        <button id="addFundBtn" type="button" class="pb-btn">Add fund</button>
+      </div>
+      <div id="fundMsg" class="pb-inline-msg" role="status"></div>
+      <table class="pb-fund-table">
+        <thead><tr><th>Fund</th><th>Category</th><th class="num">Weight %</th><th></th></tr></thead>
+        <tbody id="fundRows"></tbody>
+        <tfoot><tr><td colspan="2">Total <span id="weightLeft" class="pb-muted"></span></td><td class="num" id="weightTotal">0.00%</td><td></td></tr></tfoot>
+      </table>
+    </section>
+
+    <!-- 3. Money -->
+    <section class="pb-card">
+      <h2 class="pb-card-title"><span class="pb-step">3</span>Money (USD)</h2>
+      <div class="pb-grid">
+        <label class="pb-field"><span>Lumpsum total</span>
+          <input id="lumpsum" type="number" min="0" step="0.01" placeholder="0" />
+        </label>
+      </div>
+      <div class="pb-grid pb-money">
+        <div class="pb-sub">SIP</div>
+        <label class="pb-field"><span>Amount per instalment</span><input id="sipAmount" type="number" min="0" step="0.01" placeholder="0" /></label>
+        <label class="pb-field"><span>Frequency</span>
+          <select id="sipFreq"><option value="daily">Daily (trading days)</option><option value="weekly" selected>Weekly</option><option value="fortnightly">Fortnightly</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option></select>
+        </label>
+        <label class="pb-field"><span>Number of instalments</span><input id="sipCount" type="number" min="0" step="1" placeholder="0" /></label>
+      </div>
+      <div class="pb-grid pb-money">
+        <div class="pb-sub">STP <em>from Vested wallet cash</em></div>
+        <label class="pb-field"><span>Amount per transfer</span><input id="stpAmount" type="number" min="0" step="0.01" placeholder="0" /></label>
+        <label class="pb-field"><span>Frequency</span>
+          <select id="stpFreq"><option value="daily">Daily (trading days)</option><option value="weekly" selected>Weekly</option><option value="fortnightly">Fortnightly</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option></select>
+        </label>
+        <label class="pb-field"><span>Number of transfers</span><input id="stpCount" type="number" min="0" step="1" placeholder="0" /></label>
+      </div>
+      <p class="pb-muted pb-small">Each amount is split across the funds by their weights.</p>
+    </section>
+
+    <!-- 4. Benchmark -->
+    <section class="pb-card">
+      <h2 class="pb-card-title"><span class="pb-step">4</span>Benchmark</h2>
+      <div class="pb-grid">
+        <label class="pb-field pb-span2"><span>Compare returns and risk against</span>
+          <select id="benchmark"></select>
+        </label>
+      </div>
+      <p class="pb-muted pb-small">All written text in the report is filled in automatically from the plan and the data.</p>
+    </section>
+
+    <div class="pb-actions">
+      <button id="buildBtn" type="button" class="pb-btn pb-primary">Build report</button>
+      <button id="pdfBtn" type="button" class="pb-btn" disabled title="Build the report first">Export as PDF</button>
+      <button id="clearBtn" type="button" class="pb-btn pb-quiet">Clear</button>
+    </div>
+    <div id="pbMessages" class="pb-messages" role="alert"></div>
+  </form>
+
+  <section id="pbReport" class="pb-report" aria-live="polite"></section>
+</main>
+
+</body>
+</html>
