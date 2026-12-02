@@ -264,49 +264,94 @@
   }
 
   // ── 5. overlap + largest underlying companies ─────────────────────────────
-  function holdingRows(h) {
-    if (!h || !h.rows) return null;
-    var fi = {}; (h.fields || []).forEach(function (n, i) { fi[n] = i; });
-    var map = {};
-    h.rows.forEach(function (r) {
-      var sym = r[fi.sym], name = r[fi.name], wt = r[fi.wt];
-      if (!isNum(wt) || wt <= 0) return;
-      var key = sym ? ntick(sym) : 'N:' + nname(name);
-      if (!key || key === 'N:') return;
-      if (!map[key]) map[key] = { sym: sym || '', name: name || sym, wt: 0 };
-      map[key].wt += wt;
-    });
-    return map;
+  // Computed only from our stored holdings files (holdings/{SYM}.json). Holdings are grouped into
+  // COMPANIES across all funds in the plan: same company name -> same company; same ticker ->
+  // same company only when the names also agree (two exchanges can reuse one ticker number).
+  // This joins cross-listings (TSMC "TSM" in SMH = "2330" in VWO) and share classes (GOOGL + GOOG).
+  // Strict: equal names, or one name is the other plus whole extra words, or they share at
+  // least 2 whole words making up >= 2/3 of the shorter name. ("NEXT" vs "NEXTRACKER" = no;
+  // "ANGLO AMERICAN" vs "AMERICAN AIRLINES" = no; "BERKSHIRE HATHAWAY B" vs "BERKSHIRE HATHAWAY" = yes)
+  function namesAgree(a, b) {
+    a = nname(a); b = nname(b);
+    if (!a || !b) return false;
+    if (a === b || a.indexOf(b + ' ') === 0 || b.indexOf(a + ' ') === 0) return true;
+    var ta = a.split(' '), tb = b.split(' '), common = ta.filter(function (t) { return tb.indexOf(t) >= 0; }).length;
+    return common >= 2 && common / Math.min(ta.length, tb.length) >= 2 / 3;
   }
+  function sameCountry(x, y) { return !x.country || !y.country || x.country === y.country; }
   function overlap(inputs, holdings, details) {
-    var maps = {}, missing = [];
+    var items = [], missing = [], hasData = {};
     inputs.funds.forEach(function (f) {
       if (isCommodityDet(details[f.symbol])) return;   // commodities hold no companies: not part of overlap / top companies
-      var m = holdingRows(holdings[f.symbol]); if (m) maps[f.symbol] = m; else missing.push(f.symbol);
-    });
-    var pairs = [];
-    for (var i = 0; i < inputs.funds.length; i++) for (var j = i + 1; j < inputs.funds.length; j++) {
-      var a = inputs.funds[i].symbol, b = inputs.funds[j].symbol, A = maps[a], B = maps[b];
-      if (!A || !B) continue;
-      var shared = 0, names = [];
-      Object.keys(A).forEach(function (k) {
-        if (B[k]) { var m = Math.min(A[k].wt, B[k].wt); shared += m; names.push({ name: A[k].name, w: m }); }
+      var h = holdings[f.symbol];
+      if (!h || !h.rows) { missing.push(f.symbol); return; }
+      hasData[f.symbol] = true;
+      var fi = {}; (h.fields || []).forEach(function (n, i) { fi[n] = i; });
+      h.rows.forEach(function (r) {
+        var wt = r[fi.wt];
+        if (!isNum(wt) || wt <= 0) return;
+        var name = r[fi.name] || '', sym = r[fi.sym] || '';
+        if (!nname(name) && !ntick(sym)) return;
+        items.push({ fund: f.symbol, sym: sym, name: name || sym, wt: wt, country: fi.country !== undefined ? (r[fi.country] || '') : '' });
       });
-      if (shared > 0) pairs.push({ a: a, b: b, overlapPct: shared, common: names.length,
-        top: names.sort(function (x, y) { return y.w - x.w; }).slice(0, 3).map(function (n) { return n.name; }) });
+    });
+    // union-find: holdings -> companies. Two holdings are one company only when they are from the
+    // same country AND either their names are equal, or they share a ticker and their names agree.
+    var parent = items.map(function (_, i) { return i; });
+    function find(i) { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; }
+    function union(a, b) { a = find(a); b = find(b); if (a !== b) parent[b] = a; }
+    var byName = {}, byTick = {};
+    items.forEach(function (it, i) {
+      var nk = nname(it.name);
+      if (nk) (byName[nk] = byName[nk] || []).push(i);
+      var tk = ntick(it.sym);
+      if (tk) (byTick[tk] = byTick[tk] || []).push(i);
+    });
+    function link(groups, test) {
+      Object.keys(groups).forEach(function (k) {
+        var g = groups[k];
+        for (var x = 1; x < g.length; x++) for (var y = 0; y < x; y++) {
+          if (sameCountry(items[g[x]], items[g[y]]) && test(items[g[x]], items[g[y]])) union(g[y], g[x]);
+        }
+      });
+    }
+    link(byName, function () { return true; });
+    link(byTick, function (p, q) { return namesAgree(p.name, q.name); });
+    // per fund: company -> weight (share classes of one company add up)
+    var maps = {}, names = {};
+    items.forEach(function (it, i) {
+      var c = find(i);
+      maps[it.fund] = maps[it.fund] || {};
+      maps[it.fund][c] = (maps[it.fund][c] || 0) + it.wt;
+      if (!names[c] || it.wt > names[c].wt) names[c] = { name: it.name, sym: it.sym, wt: it.wt };
+    });
+    var syms = inputs.funds.map(function (f) { return f.symbol; });
+    var matrix = syms.map(function () { return syms.map(function () { return null; }); });
+    var pairs = [];
+    for (var i = 0; i < syms.length; i++) for (var j = i + 1; j < syms.length; j++) {
+      var a = syms[i], b = syms[j];
+      if (!hasData[a] || !hasData[b]) continue;
+      var A = maps[a] || {}, B = maps[b] || {}, shared = 0, common = [];
+      Object.keys(A).forEach(function (k) {
+        if (B[k]) { var m = Math.min(A[k], B[k]); shared += m; common.push({ name: names[k].name, w: m }); }
+      });
+      matrix[i][j] = matrix[j][i] = shared;
+      pairs.push({ a: a, b: b, overlapPct: shared, common: common.length,
+        top: common.sort(function (x, y) { return y.w - x.w; }).slice(0, 3).map(function (n) { return n.name; }) });
     }
     pairs.sort(function (x, y) { return y.overlapPct - x.overlapPct; });
     var agg = {};
     inputs.funds.forEach(function (f) {
       var m = maps[f.symbol]; if (!m) return;
       Object.keys(m).forEach(function (k) {
-        if (!agg[k]) agg[k] = { sym: m[k].sym, name: m[k].name, pct: 0, funds: [] };
-        agg[k].pct += f.weight / 100 * m[k].wt;
+        if (!agg[k]) agg[k] = { sym: names[k].sym, name: names[k].name, pct: 0, funds: [] };
+        agg[k].pct += f.weight / 100 * m[k];
         agg[k].funds.push(f.symbol);
       });
     });
     var top = Object.keys(agg).map(function (k) { return agg[k]; }).sort(function (x, y) { return y.pct - x.pct; }).slice(0, 10);
-    return { pairs: pairs, topCompanies: top, missing: missing };
+    return { pairs: pairs, matrix: { symbols: syms, values: matrix, available: syms.map(function (s) { return !!hasData[s]; }) },
+             topCompanies: top, missing: missing };
   }
 
   // ── 6. risk from daily prices (weights fixed at the window start) ─────────
@@ -410,7 +455,7 @@
     var sectorShows = ['The largest sectors are ' + list(secRows.slice(0, 3).map(function (r) { return r.name + ' (' + r2(r.pct) + '%)'; })) + '.'];
     if (isNum(benchDet['Information Technology'])) sectorShows.push('Information Technology is ' + r2(it ? it.pct : 0) + '% of the portfolio, against ' +
       r2(benchDet['Information Technology']) + '% in ' + inputs.benchmark + '.');
-    if (res.overlap.pairs.length) { var p0 = res.overlap.pairs[0];
+    if (res.overlap.pairs.length && res.overlap.pairs[0].overlapPct >= 0.005) { var p0 = res.overlap.pairs[0];
       sectorShows.push(p0.a + ' and ' + p0.b + ' overlap the most: ' + r2(p0.overlapPct) + '% of their holdings are the same companies (largest: ' + list(p0.top) + ').'); }
     var commodRows = res.sector.rows.filter(function (r) { return r.commodity; });
     if (commodRows.length) sectorShows.push(list(commodRows.map(function (r) { return r2(r.pct) + '% of the portfolio is in ' + r.name.toLowerCase(); })) +

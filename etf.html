@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css?v=1.3" />
   <link rel="stylesheet" href="etf.css?v=1.4" />
+  <link rel="stylesheet" href="etf-holdings.css?v=1.0" />
   <link rel="stylesheet" href="etf-report.css?v=10" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
@@ -222,6 +223,10 @@
       <p class="etf-section-desc" id="top10Concentration"></p>
     </div>
     <div id="top10Body" class="etf-holdings-grid"></div>
+    <div class="ah-wrap">
+      <button id="allHoldingsBtn" class="ah-btn" type="button" aria-expanded="false" aria-controls="allHoldingsPanel">View all holdings</button>
+      <div id="allHoldingsPanel" class="ah-panel" hidden></div>
+    </div>
   </section>
 
   <!-- ══ SECTION 5: Returns Heatmap ══ -->
@@ -482,5 +487,6 @@
 
 <script src="etf-pdf-report.js?v=10"></script>
 <script src="etf.js?v=11"></script>
+<script src="etf-holdings.js?v=1.0"></script>
 </body>
 </html>

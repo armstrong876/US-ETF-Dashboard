@@ -230,6 +230,8 @@
       '<path d="' + area + '" fill="#DFF5E8"/><path d="' + d + '" fill="none" stroke="#2E8B57" stroke-width="2"/>' + xt + '</svg>';
   }
 
+  var DISCLAIMER = 'This proposal is prepared by Armstrong for the named client for information only; it is not an offer or solicitation. Investments in US-listed ETFs are subject to market, sector-concentration, currency and liquidity risks, and their value can fall as well as rise. Past performance is not indicative of future results. Returns are calculated from closing prices (price return; periods over one year annualised); portfolio returns are hypothetical weighted figures. Look-through allocations are from the funds\' published holdings and may change. Overseas investments by resident Indians are subject to RBI\'s Liberalised Remittance Scheme and applicable tax and TCS rules. Figures are in USD. Please read the offering documents and consult your advisor and tax professional before investing.';
+
   // ── report pages ────────────────────────────────────────────────────────
   var SECTOR_ABBR = { 'Information Technology': 'IT', 'Communication Services': 'Comm', 'Consumer Discretionary': 'Cons D',
     'Consumer Staples': 'Staples', 'Health Care': 'Health', 'Energy': 'Energy', 'Industrials': 'Indus', 'Financials': 'Fin',
@@ -456,7 +458,7 @@
         var p = s.split(': '), body = p.slice(1).join(': '); body = body.charAt(0).toUpperCase() + body.slice(1);
         return '<div class="sh-step"><span class="n">' + (i + 1) + '</span><b>' + esc(p[0]) + '</b>' + esc(body) + '</div>';
       }).join('') + '</div>' +
-      '<div class="sh-disclaimer"><b>Disclaimer.</b> This proposal is prepared by Armstrong for the named client for information only; it is not an offer or solicitation. Investments in US-listed ETFs are subject to market, sector-concentration, currency and liquidity risks, and their value can fall as well as rise. Past performance is not indicative of future results. Returns are calculated from closing prices (price return; periods over one year annualised); portfolio returns are hypothetical weighted figures. Look-through allocations are from the funds\' published holdings and may change. Overseas investments by resident Indians are subject to RBI\'s Liberalised Remittance Scheme and applicable tax and TCS rules. Figures are in USD. Please read the offering documents and consult your advisor and tax professional before investing.</div>';
+      '<div class="sh-disclaimer"><b>Disclaimer.</b> ' + esc(DISCLAIMER) + '</div>';
   }
 
   function pageCapOverlap(R) {
@@ -468,17 +470,40 @@
     var top = d.overlap.topCompanies.map(function (c, i) {
       return '<tr><td>' + (i + 1) + '</td><td>' + esc(c.name) + '</td><td class="num">' + pct(c.pct) + '</td><td>' + esc(c.funds.join(', ')) + '</td></tr>';
     }).join('');
-    var pairs = d.overlap.pairs.slice(0, 8).map(function (p) {
-      return '<tr><td><b>' + p.a + ' · ' + p.b + '</b></td><td class="num">' + pct(p.overlapPct, 1) + '</td><td class="num">' + p.common + '</td><td>' + esc(p.top.slice(0, 2).join(', ')) + '</td></tr>';
-    }).join('');
+    var grid = overlapGrid(R);
     return '<div class="sh-eyebrow">Look-through</div><div class="sh-title">Market Cap, Overlap &amp; Top Holdings</div>' +
       '<div class="sh-cols c2"><div><div class="sh-h">Company size <small>% of portfolio</small></div>' + hbars(mc, { width: 330, labelWidth: 150, row: 20 }) + '</div>' +
       '<div><div class="sh-h">Asset class</div>' + hbars(ac, { width: 330, labelWidth: 90, row: 22 }) + '</div></div>' +
       '<div class="sh-h">10 largest underlying companies <small>across all funds</small></div>' +
       (top ? '<table class="sh-t compact"><thead><tr><th>#</th><th>Company</th><th class="num">% of portfolio</th><th>Held through</th></tr></thead><tbody>' + top + '</tbody></table>' : '<p class="sh-note">No company holdings (commodity funds only).</p>') +
-      '<div class="sh-h">Overlap between funds <small>share of holdings that are the same companies</small></div>' +
-      (pairs ? '<table class="sh-t compact"><thead><tr><th>Fund pair</th><th class="num">Overlap</th><th class="num">Shared companies</th><th>Largest shared</th></tr></thead><tbody>' + pairs + '</tbody></table>' : '<p class="sh-note">The funds share no companies.</p>') +
-      '<div class="sh-note">Overlap = for each company held by both funds, the smaller of its two weights, added up.</div>';
+      '<div class="sh-h">Holdings overlap <small>weight of common underlying holdings, %</small></div>' + grid;
+  }
+
+  /** N x N overlap grid (sample format): numbered funds, colour bands, "–" on the diagonal. */
+  function overlapGrid(R) {
+    var mx = R.data.overlap.matrix, n = mx.symbols.length;
+    if (n < 2) return '<p class="sh-note">Overlap needs at least two funds.</p>';
+    var names = {}; R.data.funds.forEach(function (f) { names[f.symbol] = f.name; });
+    var band = function (v) { return v >= 80 ? 'b5' : v >= 60 ? 'b4' : v >= 40 ? 'b3' : v >= 20 ? 'b2' : 'b1'; };
+    var txt = function (v) { return v >= 0.5 ? Math.round(v) + '%' : (v > 0 ? '<1%' : '0%'); };
+    var dense = n > 10 ? ' dense' : '';
+    var head = '<tr><th class="og-name"></th>' + mx.symbols.map(function (s, i) { return '<th>' + (i + 1) + '</th>'; }).join('') + '</tr>';
+    var rows = mx.symbols.map(function (s, i) {
+      var cells = mx.symbols.map(function (t, j) {
+        if (i === j) return '<td class="og-diag">–</td>';
+        var v = mx.values[i][j];
+        if (!mx.available[i] || !mx.available[j]) return '<td class="og-na">n/a</td>';
+        return '<td class="og ' + band(v) + '">' + txt(v) + '</td>';
+      }).join('');
+      return '<tr><th class="og-name"><span class="og-n">' + (i + 1) + '</span><b>' + s + '</b> <span class="og-full">' + esc(names[s] || '') + '</span></th>' + cells + '</tr>';
+    }).join('');
+    var na = mx.symbols.filter(function (s, i) { return !mx.available[i]; });
+    return '<div class="og-block"><table class="og-grid' + dense + '"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table>' +
+      '<div class="og-legend"><span><i class="b1"></i>0–20</span><span><i class="b2"></i>20–40</span><span><i class="b3"></i>40–60</span>' +
+      '<span><i class="b4"></i>60–80</span><span><i class="b5"></i>80+</span><em>lower = less duplication</em></div>' +
+      '<div class="sh-note">Overlap = for each company held by both funds, the smaller of its two weights, added up (0% = no common companies, 100% = identical). ' +
+      'Calculated from each fund\'s published holdings; a company listed under different tickers (e.g. a US listing and its home listing) counts as one company.' +
+      (na.length ? ' n/a = ' + esc(na.join(', ')) + ' hold' + (na.length === 1 ? 's' : '') + ' no company shares.' : '') + '</div></div>';
   }
 
   function pageRiskCost(R) {
@@ -509,7 +534,7 @@
     var rows = R.data.funds.map(function (f) {
       return '<tr><td><b>' + f.symbol + '</b></td><td>' + esc(f.name) + '</td><td>' + esc(f.holdingsSource || '—') + '</td></tr>';
     }).join('');
-    return '<div class="sh-eyebrow">Data</div><div class="sh-title">Data Sources</div>' +
+    return '<div class="sh-eyebrow">Data</div><div class="sh-title">Data Sources &amp; Method</div>' +
       '<table class="sh-t compact"><thead><tr><th>Fund</th><th>Name</th><th>Holdings, sectors and countries from</th></tr></thead><tbody>' + rows + '</tbody></table>' +
       '<div class="sh-h">Method</div><div class="sh-box"><ul class="sh-list">' +
       '<li>Prices and returns: daily closing prices (price return, dividends not included); a period starts on the same calendar date, or the last close before it.</li>' +
@@ -520,9 +545,25 @@
   }
 
   var FOOT = '<div class="sh-foot"><span>Prepared by <b>Armstrong</b> · Strategizing Wealth, Maximizing Opportunities</span><span class="pg"></span></div>';
-  function makeSheet(inner) {
+  // Report sections in print order. webOnly = shown on the website, never in the PDF.
+  var SECTIONS = [
+    { id: 'cover', label: 'Cover', fn: function (R) { return pageCover(R); } },
+    { id: 'allocation', label: 'Recommended Funds & Allocation', fn: function (R) { return pageAllocation(R); } },
+    { id: 'invest', label: 'How You Will Invest', fn: function (R) { return pageInvest(R); } },
+    { id: 'sector', label: 'Sector Allocation', fn: function (R) { return pageSector(R); } },
+    { id: 'country', label: 'Country Allocation', fn: function (R) { return pageCountry(R); } },
+    { id: 'capoverlap', label: 'Market Cap, Overlap & Top Holdings', fn: function (R) { return pageCapOverlap(R); } },
+    { id: 'fundreturns', label: 'Individual Fund Returns', fn: function (R) { return pageReturns(R); } },
+    { id: 'portreturns', label: 'Portfolio Return Analysis', fn: function (R) { return pagePortfolioReturns(R); } },
+    { id: 'riskcost', label: 'Risk & Cost', fn: function (R) { return pageRiskCost(R); } },
+    { id: 'whyfunds', label: 'Why These Funds', fn: function (R) { return pagesWhyFunds(R); } },
+    { id: 'summary', label: 'Rationale & Next Steps (includes the disclaimer)', fn: function (R) { return pageSummary(R); } },
+    { id: 'sources', label: 'Data Sources & Method', fn: function (R) { return pageSources(R); }, webOnly: true }
+  ];
+  function makeSheet(inner, section, webOnly) {
     var s = document.createElement('section');
-    s.className = 'sheet';
+    s.className = 'sheet' + (webOnly ? ' web-only' : '');
+    if (section) s.setAttribute('data-section', section);
     s.innerHTML = inner + FOOT;
     return s;
   }
@@ -535,7 +576,8 @@
     for (var guard = 0; guard < 20 && !fits(s); guard++) {
       var eyebrow = s.querySelector('.sh-eyebrow'), title = s.querySelector('.sh-title');
       var c = makeSheet((eyebrow ? eyebrow.outerHTML : '') +
-        '<div class="sh-title">' + (title ? title.innerHTML.replace(/<small[\s\S]*<\/small>/, '').replace(/ \(continued\)$/, '') : '') + ' (continued)</div>');
+        '<div class="sh-title">' + (title ? title.innerHTML.replace(/<small[\s\S]*<\/small>/, '').replace(/ \(continued\)$/, '') : '') + ' (continued)</div>',
+        s.getAttribute('data-section'), s.classList.contains('web-only'));
       s.parentNode.insertBefore(c, s.nextSibling);
       var cFoot = c.querySelector('.sh-foot'), insertAt = cFoot;
       var minKeep = 3;                                   // eyebrow + title + at least one block stay
@@ -552,15 +594,20 @@
     }
   }
   function renderReport(R) {
-    var pages = [pageCover(R), pageAllocation(R), pageInvest(R), pageSector(R), pageCountry(R), pageReturns(R), pagePortfolioReturns(R)]
-      .concat(pagesWhyFunds(R)).concat([pageSummary(R), pageCapOverlap(R), pageRiskCost(R), pageSources(R)]);
     var box = $('pbReport');
     box.innerHTML = '';
-    pages.forEach(function (html) { var s = makeSheet(html); box.appendChild(s); paginate(s); });
-    var sheets = box.querySelectorAll('.sheet'), N = sheets.length, over = [];
-    Array.prototype.forEach.call(sheets, function (s, i) {
+    SECTIONS.forEach(function (sec) {
+      var out = sec.fn(R);
+      (Array.isArray(out) ? out : [out]).forEach(function (html) {
+        if (sec.webOnly) html = '<div class="sh-webonly">Shown on the website only — not included in the PDF</div>' + html;
+        var s = makeSheet(html, sec.id, sec.webOnly); box.appendChild(s); paginate(s);
+      });
+    });
+    var all = box.querySelectorAll('.sheet'), printable = box.querySelectorAll('.sheet:not(.web-only)'), N = printable.length, over = [];
+    Array.prototype.forEach.call(printable, function (s, i) { s.querySelector('.pg').textContent = 'Confidential · Page ' + (i + 1) + ' of ' + N; });
+    Array.prototype.forEach.call(all, function (s, i) {
       s.setAttribute('data-page', i + 1);
-      s.querySelector('.pg').textContent = 'Confidential · Page ' + (i + 1) + ' of ' + N;
+      if (s.classList.contains('web-only')) s.querySelector('.pg').textContent = 'Website only';
       if (!fits(s)) { s.classList.add('overflow'); over.push(i + 1); }   // still too full: a layout bug, flagged on screen
     });
     return over;
@@ -592,12 +639,63 @@
     } catch (e) { /* older browsers */ }
     return Promise.resolve();
   }
-  function exportPdf() {
+  // ── page picker: which sections go into the PDF ──
+  function openPicker() {
+    var R = window.__pbLast;
+    if (!R || !lastBuilt || JSON.stringify(readInputs()) !== lastBuilt) { markStale(); return; }
+    var present = {};
+    Array.prototype.forEach.call(document.querySelectorAll('#pbReport .sheet:not(.web-only)'), function (s) {
+      var id = s.getAttribute('data-section'); present[id] = (present[id] || 0) + 1;
+    });
+    $('pickList').innerHTML = SECTIONS.filter(function (sec) { return !sec.webOnly && present[sec.id]; }).map(function (sec) {
+      var locked = sec.id === 'cover';
+      return '<label class="' + (locked ? 'locked' : '') + '"><input type="checkbox" value="' + sec.id + '" checked' + (locked ? ' disabled' : '') + '> ' +
+        esc(sec.label) + '<small>' + plural(present[sec.id], 'page') + (locked ? ' · always included' : '') + '</small></label>';
+    }).join('');
+    updatePickNote();
+    var dlg = $('pdfPicker');
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+  }
+  function pickedSections() {
+    return Array.prototype.filter.call($('pickList').querySelectorAll('input'), function (c) { return c.checked; })
+      .map(function (c) { return c.value; });
+  }
+  function updatePickNote() {
+    var picked = pickedSections(), n = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('#pbReport .sheet:not(.web-only)'), function (s) {
+      if (picked.indexOf(s.getAttribute('data-section')) >= 0) n++;
+    });
+    var addDisc = picked.indexOf('summary') < 0;
+    if (addDisc) n++;
+    $('pickNote').textContent = 'PDF: ' + plural(n, 'page') + (addDisc ? ' (a disclaimer page is added at the end, because Rationale & Next Steps is not selected).' : '.');
+  }
+  function closePicker() { var dlg = $('pdfPicker'); if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); }
+
+  function exportPdf(picked) {
     var R = window.__pbLast;
     if (!R || !lastBuilt || JSON.stringify(readInputs()) !== lastBuilt) { markStale(); return; }
     if (!window.jspdf || !window.html2canvas) { showMessages([['err', 'PDF tools did not load (check the internet connection) — try again.']]); return; }
-    var sheets = Array.prototype.slice.call(document.querySelectorAll('#pbReport .sheet'));
+    picked = picked || SECTIONS.map(function (s) { return s.id; });
+    if (picked.indexOf('cover') < 0) picked.unshift('cover');
+    var sheets = Array.prototype.slice.call(document.querySelectorAll('#pbReport .sheet:not(.web-only)')).filter(function (s) {
+      return picked.indexOf(s.getAttribute('data-section')) >= 0;
+    });
     if (sheets.some(function (s) { return s.classList.contains('overflow'); })) { showMessages([['err', 'A page is too full; the PDF was not created.']]); return; }
+    // without the Rationale page, the disclaimer still goes in: a temporary last page, removed after capture
+    var tempDisc = null;
+    if (picked.indexOf('summary') < 0) {
+      tempDisc = makeSheet('<div class="sh-eyebrow">Important information</div><div class="sh-title">Disclaimer</div>' +
+        '<div class="sh-box"><p>' + esc(DISCLAIMER) + '</p></div>', 'disclaimer', false);
+      $('pbReport').appendChild(tempDisc);
+      sheets.push(tempDisc);
+    }
+    // number the pages for THIS pdf; the on-screen numbers are restored afterwards
+    var oldNums = sheets.map(function (s) { return s.querySelector('.pg').textContent; });
+    sheets.forEach(function (s, k) { s.querySelector('.pg').textContent = 'Confidential · Page ' + (k + 1) + ' of ' + sheets.length; });
+    function restore() {
+      sheets.forEach(function (s, k) { s.querySelector('.pg').textContent = oldNums[k]; });
+      if (tempDisc && tempDisc.parentNode) tempDisc.parentNode.removeChild(tempDisc);
+    }
     var doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4', compress: true });
     var W = 595.28, H = 841.89, btn = $('pdfBtn'), status = document.createElement('div');
     status.className = 'info'; $('pbMessages').prepend(status);
@@ -623,10 +721,11 @@
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
       status.textContent = 'PDF saved to your Downloads folder: ' + a.download + ' (' + sheets.length + ' pages).';
-      window.__pbPdf = { name: a.download, pages: sheets.length, bytes: blob.size };
+      window.__pbPdf = { name: a.download, pages: sheets.length, bytes: blob.size,
+                         sections: sheets.map(function (s) { return s.getAttribute('data-section'); }) };
     }).catch(function (e) {
       status.className = 'err'; status.textContent = 'PDF could not be created: ' + e.message;
-    }).then(function () { btn.disabled = false; $('buildBtn').disabled = false; });
+    }).then(function () { restore(); btn.disabled = false; $('buildBtn').disabled = false; });
   }
 
   // ── build ───────────────────────────────────────────────────────────────
@@ -678,7 +777,12 @@
     });
     FIELDS.forEach(function (f) { $(f).addEventListener('change', saveState); });
     $('buildBtn').addEventListener('click', build);
-    $('pdfBtn').addEventListener('click', exportPdf);
+    $('pdfBtn').addEventListener('click', openPicker);
+    $('pickList').addEventListener('change', updatePickNote);
+    $('pickAll').addEventListener('click', function () { $('pickList').querySelectorAll('input').forEach(function (c) { c.checked = true; }); updatePickNote(); });
+    $('pickNone').addEventListener('click', function () { $('pickList').querySelectorAll('input:not([disabled])').forEach(function (c) { c.checked = false; }); updatePickNote(); });
+    $('pickCancel').addEventListener('click', closePicker);
+    $('pickGo').addEventListener('click', function () { var p = pickedSections(); closePicker(); exportPdf(p); });
     $('pbForm').addEventListener('input', function (e) { if (e.target.id !== 'fundSearch') markStale(); });
     $('clearBtn').addEventListener('click', function () {
       if (!window.confirm('Clear all inputs and the report?')) return;

@@ -9,7 +9,7 @@
     const SESSION_TIMEOUT = 30 * 60 * 1000; // 30 minutes in milliseconds
 
     const USERS = {
-        'armstrongetf': { salt: '5dcf9e888db68677789172399ee946f7', hash: '21f131aeea28445841d9df9b6f3f508f7bc72bfb9a02f3a91760ac4846aa75c5', role: 'editor', name: 'Armstrong Capital' }
+        'armstrongetf': { salt: 'f3150700d510d1a760d4e42872a17cfc', hash: 'df48f6a3bdba5ee6794c980575dc0ce2b6af7d61d34da53d78122989d055bc24', role: 'editor', name: 'Armstrong Capital' }
     };
 
     // Passwords are never stored here: each user has a random salt and the PBKDF2-SHA256

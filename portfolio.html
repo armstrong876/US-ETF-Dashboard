@@ -124,7 +124,7 @@
 
     <div class="pb-actions">
       <button id="buildBtn" type="button" class="pb-btn pb-primary">Build report</button>
-      <button id="pdfBtn" type="button" class="pb-btn" disabled title="Build the report first">Export as PDF</button>
+      <button id="pdfBtn" type="button" class="pb-btn" disabled title="Build the report first">Download PDF</button>
       <button id="clearBtn" type="button" class="pb-btn pb-quiet">Clear</button>
     </div>
     <div id="pbMessages" class="pb-messages" role="alert"></div>
@@ -132,6 +132,18 @@
 
   <section id="pbReport" class="pb-report" aria-live="polite"></section>
 </main>
+
+<dialog id="pdfPicker" class="pb-dialog" aria-labelledby="pdfPickerTitle">
+  <h3 id="pdfPickerTitle">Choose the pages for the PDF</h3>
+  <p>Untick any section you don't want. The cover is always included; Data Sources &amp; Method stays on the website only.</p>
+  <div class="pick-links"><button type="button" id="pickAll">Select all</button><button type="button" id="pickNone">Clear all</button></div>
+  <div id="pickList" class="pick-list"></div>
+  <p id="pickNote" class="pb-small"></p>
+  <div class="pick-actions">
+    <button type="button" id="pickCancel" class="pb-btn pb-quiet">Cancel</button>
+    <button type="button" id="pickGo" class="pb-btn pb-primary">Download PDF</button>
+  </div>
+</dialog>
 
 </body>
 </html>
