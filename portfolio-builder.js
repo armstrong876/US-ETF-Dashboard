@@ -545,6 +545,8 @@
   }
 
   var FOOT = '<div class="sh-foot"><span>Prepared by <b>Armstrong</b> · Strategizing Wealth, Maximizing Opportunities</span><span class="pg"></span></div>';
+  // Logo in the top-right corner of every report page. It sits AFTER the footer so page-splitting and the fit check ignore it.
+  var LOGO = '<img class="sh-logo" src="armstrong_logo.jpg" alt="Armstrong">';
   // Report sections in print order. webOnly = shown on the website, never in the PDF.
   var SECTIONS = [
     { id: 'cover', label: 'Cover', fn: function (R) { return pageCover(R); } },
@@ -564,7 +566,7 @@
     var s = document.createElement('section');
     s.className = 'sheet' + (webOnly ? ' web-only' : '');
     if (section) s.setAttribute('data-section', section);
-    s.innerHTML = inner + FOOT;
+    s.innerHTML = inner + FOOT + LOGO;
     return s;
   }
   function fits(s) {
@@ -638,6 +640,15 @@
       }
     } catch (e) { /* older browsers */ }
     return Promise.resolve();
+  }
+  /** Wait until every logo on the pages being captured has finished loading. */
+  function imagesReady(sheets) {
+    var imgs = [];
+    sheets.forEach(function (s) { Array.prototype.push.apply(imgs, s.querySelectorAll('img')); });
+    return Promise.all(imgs.map(function (img) {
+      if (img.complete) return Promise.resolve();
+      return new Promise(function (ok) { img.onload = img.onerror = function () { ok(); }; });
+    }));
   }
   // ── page picker: which sections go into the PDF ──
   function openPicker() {
@@ -715,7 +726,7 @@
           i += 1; return next();
         });
     }
-    fontsReady().then(next).then(function () {
+    fontsReady().then(function () { return imagesReady(sheets); }).then(next).then(function () {
       var blob = doc.output('blob'), url = URL.createObjectURL(blob), a = document.createElement('a');
       a.href = url; a.download = pdfFileName(R);
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
