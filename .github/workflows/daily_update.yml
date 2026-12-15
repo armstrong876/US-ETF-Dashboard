@@ -6,11 +6,25 @@ name: Daily Dashboard Update
 # commit and NO Netlify deploy, so the daily update no longer costs deploy credits.
 # The live site reads the fresh JSON from Supabase via the netlify.toml proxy.
 
+# SCHEDULE: GitHub often starts scheduled jobs hours late (Dec 2026: 7-15 h) and
+# is busiest at :00 and :30. So the job is set for FIVE odd-minute times. The
+# first one that starts does the update; the rest see it is already done today
+# (.github/daily_guard.py) and stop in seconds. Prices are capped at the previous
+# UTC day, so nothing new can be fetched before 00:00 UTC (05:30 AM IST).
 on:
   schedule:
-    - cron: '30 1 * * *'    # Every day at 7:00 AM IST (1:30 AM UTC) — indices + 80 ETFs
-  workflow_dispatch:          # Allows manual trigger from GitHub UI
+    - cron: '7 0 * * *'     # 05:37 AM IST
+    - cron: '23 1 * * *'    # 06:53 AM IST
+    - cron: '41 3 * * *'    # 09:11 AM IST  (backup)
+    - cron: '17 6 * * *'    # 11:47 AM IST  (backup)
+    - cron: '49 9 * * *'    # 03:19 PM IST  (backup)
+  workflow_dispatch:          # Manual trigger from GitHub UI (always updates)
   # NOTE: monthly Key Fundamentals (yfinance) moved to monthly_etf_details.yml (12th).
+
+# Never run two daily updates at the same time; a second one waits, then skips.
+concurrency:
+  group: daily-update
+  cancel-in-progress: false
 
 # Supabase credentials (stored as encrypted repo secrets) — available to every step.
 env:
@@ -26,18 +40,28 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Already updated today?
+        id: guard
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: python3 .github/daily_guard.py
+
       - name: Set up Python
+        if: steps.guard.outputs.run == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: '3.10'
 
       - name: Install dependencies
+        if: steps.guard.outputs.run == 'true'
         run: |
           python -m pip install --upgrade pip
           pip install yfinance pandas pyarrow openpyxl requests
 
       - name: Run Daily Price Update (indices + 80 ETFs) -> Supabase
+        if: steps.guard.outputs.run == 'true'
         run: python auto_update.py
 
       - name: Done
+        if: steps.guard.outputs.run == 'true'
         run: echo "Data published to Supabase Storage. No git commit / no Netlify deploy."

@@ -8,7 +8,7 @@ name: Weekly Full-Universe Update
 
 on:
   schedule:
-    - cron: '30 2 * * 0'    # Every Sunday at 8:00 AM IST (2:30 AM UTC) — 1h after daily
+    - cron: '37 2 * * 0'    # Every Sunday at 8:07 AM IST (2:37 AM UTC). Odd minute: GitHub is busiest at :00/:30
   workflow_dispatch:          # Allows manual trigger from GitHub UI
 
 # Supabase credentials (stored as encrypted repo secrets) — available to every step.

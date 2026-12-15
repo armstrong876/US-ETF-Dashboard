@@ -29,7 +29,7 @@ name: Holdings Refresh (1st & 16th) — Holdings + Key Fundamentals
 
 on:
   schedule:
-    - cron: '30 2 1,16 * *'   # 1st and 16th of every month, 08:00 AM IST (2:30 AM UTC)
+    - cron: '43 2 1,16 * *'   # 1st and 16th of every month, 08:13 AM IST (2:43 AM UTC). Odd minute: GitHub is busiest at :00/:30
   workflow_dispatch:            # Allows a manual run any time from the GitHub UI
 
 # Supabase credentials (encrypted repo secrets) — available to every step.
