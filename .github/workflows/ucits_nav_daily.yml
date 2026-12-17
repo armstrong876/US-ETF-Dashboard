@@ -1,0 +1,55 @@
+name: UCITS NAV daily update
+
+# Fetches NAVs for the 417 UCITS funds (FT Markets / BlackRock / Yahoo / DSP), validates them and
+# stores them in the PRIVATE Supabase bucket under ucits/. Internal research data: nothing is
+# committed to this (public) repo and the logs show counts and ISINs only, never NAVs.
+# 04:23 UTC = 09:53 IST, after European NAVs for the previous day are published.
+# Manual run with "full" ticked reloads every fund's complete history.
+
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+    inputs:
+      full:
+        description: 'Reload full NAV history for every fund'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ucits-nav
+  cancel-in-progress: false
+
+jobs:
+  ucits-nav:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests pandas pyarrow yfinance
+
+      - name: Fetch, check and store UCITS NAVs -> private Supabase bucket
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          SUPABASE_BUCKET: ${{ secrets.SUPABASE_BUCKET }}
+          PUSH: '1'
+        run: |
+          if [ "${{ inputs.full }}" = "true" ]; then
+            python ucits_nav_engine.py --work-dir ucits_work --full
+          else
+            python ucits_nav_engine.py --work-dir ucits_work
+          fi
