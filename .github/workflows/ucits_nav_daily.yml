@@ -5,6 +5,8 @@ name: UCITS NAV daily update
 # committed to this (public) repo and the logs show counts and ISINs only, never NAVs.
 # 04:23 UTC = 09:53 IST, after European NAVs for the previous day are published.
 # Manual run with "full" ticked reloads every fund's complete history.
+# Second step: builds the UCITS website data (list, fund pages, compare indices) from the private
+# NAV history and publishes it to the public site bucket under ucits/ (read via the Netlify proxy).
 
 on:
   schedule:
@@ -53,3 +55,12 @@ jobs:
           else
             python ucits_nav_engine.py --work-dir ucits_work
           fi
+
+      - name: Build UCITS page data -> public site bucket
+        if: ${{ !cancelled() }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          SUPABASE_BUCKET: ${{ secrets.SUPABASE_BUCKET }}
+          PUSH: '1'
+        run: python ucits_site_engine.py --work-dir ucits_work --out-dir ucits_site
