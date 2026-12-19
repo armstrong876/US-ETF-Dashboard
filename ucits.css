@@ -1,0 +1,71 @@
+/* ucits.css — small additions for the UCITS pages on top of style.css / etf.css (which stay unchanged). */
+
+.uc-nav-link {
+  color: var(--text-primary); border: 1px solid var(--accent); border-radius: 6px;
+  padding: 4px 12px; font-size: 11px; font-weight: 600; text-decoration: none;
+}
+
+.uc-panel-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+
+.uc-download-btn {
+  background: var(--bg-card); color: var(--accent); border: 1px solid var(--accent); border-radius: 6px;
+  padding: 6px 14px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.uc-download-btn:hover { background: var(--accent); color: #fff; }
+
+.uc-fund-link { color: var(--text-primary); font-weight: 600; text-decoration: none; }
+.uc-fund-link:hover { color: var(--accent); text-decoration: underline; }
+.uc-sub { display: block; font-size: 11px; color: var(--text-muted, #8b9ab5); font-weight: 500; margin-top: 2px; }
+h3 .uc-sub { display: inline; margin-left: 8px; }
+.uc-state { font-weight: 700; }
+.uc-state-stale { color: #f59e0b; }
+.uc-state-no_data { color: #ef4444; }
+.uc-rank { white-space: nowrap; font-size: 11px; }
+
+#overviewTable td.col-name, #heatmapTable td.col-name { min-width: 260px; max-width: 340px; white-space: normal; }
+
+.uc-class-block { margin-bottom: 28px; }
+.uc-class-title { font-size: 15px; font-weight: 700; color: var(--text-primary); margin: 8px 0 12px; }
+.uc-rank-grid { grid-template-columns: 1fr 1fr; }
+.uc-rank-card, .uc-sig-card { text-decoration: none; color: inherit; }
+.uc-rank-card { grid-template-columns: 28px minmax(0, 1fr) auto auto auto auto; }   /* 6 parts: no ticker column */
+.uc-rank-card .rank-name { display: block; font-size: 12px; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uc-sig-rank { font-size: 11px; font-weight: 600; }
+.signal-card.sig-none { border-left: 3px solid #94a3b8; }
+.uc-empty { color: var(--text-muted, #8b9ab5); padding: 24px 0; }
+
+.uc-pick-input { min-width: 360px; }
+.uc-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.uc-chip {
+  display: inline-flex; align-items: center; gap: 6px; border: 1px solid; border-radius: 999px;
+  padding: 3px 6px 3px 10px; font-size: 12px; color: var(--text-primary); background: var(--bg-card);
+}
+.uc-chip button { background: none; border: none; color: #ef4444; font-size: 15px; cursor: pointer; line-height: 1; }
+.uc-cmp-table { margin-top: 12px; }
+
+@media (max-width: 900px) {
+  .uc-rank-grid { grid-template-columns: 1fr; }
+  .uc-rank-card { grid-template-columns: 24px minmax(0, 1fr) auto auto; }
+  .uc-rank-card .rank-ret { display: none; }
+  .uc-pick-input { min-width: 0; width: 100%; }
+}
+
+/* ── fund page ── */
+.uc-other-wrap { position: relative; display: inline-block; }
+.uc-other-menu {
+  display: none; position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; min-width: 220px;
+  max-height: 320px; overflow-y: auto; background: var(--bg-card, #161a24); border: 1px solid var(--border-bright, #334);
+  border-radius: 8px; padding: 6px; box-shadow: 0 8px 28px rgba(0,0,0,0.35);
+}
+.uc-other-menu.open { display: block; }
+.uc-other-item {
+  display: block; width: 100%; text-align: left; background: none; border: 1px solid transparent; border-radius: 6px;
+  padding: 6px 10px; font-size: 12px; color: var(--text-primary); cursor: pointer;
+}
+.uc-other-item:hover { background: var(--bg-surface, rgba(255,255,255,0.05)); }
+.uc-other-item.active { font-weight: 700; }
+.uc-momentum-note { font-size: 11px; color: var(--text-secondary); margin-top: 10px; line-height: 1.5; }
+#etfTicker { font-size: 22px; letter-spacing: 0.5px; }
+/* centre the "no data" / error card (display is toggled inline by ucits-fund.js) */
+.etf-error-overlay { position: fixed; inset: 61px 0 0 0; align-items: center; justify-content: center; z-index: 150; }
+.etf-error-overlay .error-card { max-width: 460px; }

@@ -11,6 +11,15 @@
   <link rel="stylesheet" href="style.css?v=1.4" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="auth.js"></script>
+  <style>
+    /* ETF tab downloads (etf-downloads.js) */
+    .panel-header { position: relative; }
+    .panel-header .dl-btn { position: absolute; top: 0; right: 0; }
+    .dl-bar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+    .dl-btn { background: var(--bg-card); color: var(--accent); border: 1px solid var(--accent); border-radius: 6px;
+              padding: 6px 14px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .dl-btn:hover { background: var(--accent); color: #fff; }
+  </style>
 </head>
 <body>
 
@@ -35,6 +44,7 @@
         <span id="updateText">Loading…</span>
       </div>
       <div class="meta-pill" id="asOfDate">As of: —</div>
+      <a href="ucits.html" class="btn-ghost" style="color: var(--text-primary); border: 1px solid var(--accent); border-radius: 6px; padding: 4px 12px; font-size: 11px; font-weight: 600; text-decoration: none;">UCITS Funds</a>
       <a href="portfolio.html" class="btn-ghost" style="color: var(--text-primary); border: 1px solid var(--accent); border-radius: 6px; padding: 4px 12px; font-size: 11px; font-weight: 600; text-decoration: none;">Portfolio Builder</a>
       <button class="btn-ghost" onclick="Auth.logout()" style="color: #ef4444; border: 1px solid rgba(239,68,68,0.3); border-radius: 6px; padding: 4px 12px; font-size: 11px; font-weight: 500;">Logout</button>
     </div>
@@ -122,6 +132,7 @@
     <div class="panel-header">
       <h2>ETF Overview & Fundamentals</h2>
       <p class="panel-desc">Real-time profile data and fundamental metrics.</p>
+      <button class="dl-btn" onclick="etfDownload('overview')" title="Download this table (CSV, opens in Excel)">⬇ Download</button>
     </div>
     <div class="table-wrapper">
       <table class="heatmap-table" id="overviewTable">
@@ -164,6 +175,7 @@
   <div class="tab-panel" id="tab-heatmap">
     <div class="panel-header">
       <h2>Return Heatmap</h2>
+      <button class="dl-btn" onclick="etfDownload('heatmap')" title="Download this table (CSV, opens in Excel)">⬇ Download</button>
       <p class="panel-desc">Color scale: <span class="chip red-chip">Negative Return (&lt; 0%)</span> | <span class="chip green-chip">Positive Return (&gt; 0%)</span></p>
     </div>
     <div class="table-wrapper">
@@ -213,6 +225,7 @@
           <input class="perf-input" id="perf4" type="text" placeholder="ETF 4 e.g. GLD" maxlength="8" />
           <input class="perf-input" id="perf5" type="text" placeholder="ETF 5 e.g. XLK" maxlength="8" />
           <button class="perf-go-btn" onclick="runPerfChart()">Go ▶</button>
+          <button class="dl-btn" onclick="etfDownload('compare')" title="Download this table (CSV, opens in Excel)">⬇ Download</button>
         </div>
       </div>
       <div class="perf-timeframe-bar">
@@ -241,6 +254,7 @@
 
   <!-- ════════════════ TAB: RANKINGS ════════════════ -->
   <div class="tab-panel" id="tab-rankings">
+    <div class="dl-bar"><button class="dl-btn" onclick="etfDownload('rankings')" title="Download this table (CSV, opens in Excel)">⬇ Download</button></div>
     <div class="rankings-grid">
 
       <div class="rankings-section">
@@ -302,6 +316,7 @@
   <div class="tab-panel" id="tab-signals">
     <div class="panel-header">
       <h2>Momentum Buy/Sell Signals</h2>
+      <button class="dl-btn" onclick="etfDownload('signals')" title="Download this table (CSV, opens in Excel)">⬇ Download</button>
       <p class="panel-desc">Calculated using trailing momentum: 🟢 Strong Signal (Score &ge; 15) | 🟡 Neutral (Score 5 to 15) | 🔴 Weak (Score &lt; 5)</p>
     </div>
     <div class="signals-grid" id="signalsGrid"></div>
@@ -311,6 +326,7 @@
   <div class="tab-panel" id="tab-relative">
     <div class="panel-header">
       <h2>Relative Strength vs SPY</h2>
+      <button class="dl-btn" onclick="etfDownload('relative')" title="Download this table (CSV, opens in Excel)">⬇ Download</button>
       <p class="panel-desc">Positive = outperforming SPY. Negative = underperforming SPY.</p>
     </div>
     <div class="table-wrapper">
@@ -419,6 +435,7 @@
 </div>
 
 <script src="dashboard.js?v=2"></script>
+<script src="etf-downloads.js?v=1"></script>
   <div id="notification-container"></div>
 </body>
 </html>

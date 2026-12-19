@@ -61,6 +61,15 @@
   status = 200
   force = true
 
+# UCITS page data (list.json, funds/{ISIN}.json, indices/{CODE}.json - written daily by
+# ucits_site_engine.py into site-data/ucits/). Served at /ucits-data/* (not /ucits/*, which could
+# also catch the /ucits pretty URL of ucits.html). Proxied, so daily updates need no deploy.
+[[redirects]]
+  from = "/ucits-data/*"
+  to = "https://gjpjhslkxdkxffeipumh.supabase.co/storage/v1/object/public/site-data/ucits/:splat"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/"
   to = "/login.html"

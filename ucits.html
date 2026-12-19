@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UCITS Funds | Armstrong Capital</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=1.4" />
+  <link rel="stylesheet" href="ucits.css?v=1" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="auth.js"></script>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <div class="brand" style="display: flex; align-items: center; gap: 12px;">
+      <img src="armstrong_logo.jpg" alt="Armstrong Capital Logo" style="height: 38px; width: auto; object-fit: contain; border-radius: 4px; background: white; padding: 2px;" />
+      <div class="brand-text">
+        <span class="brand-name">UCITS Funds</span>
+        <span class="brand-sub">NAV, Momentum &amp; Risk</span>
+      </div>
+    </div>
+    <div class="header-meta">
+      <button id="themeToggleBtn" class="theme-toggle-btn" onclick="toggleTheme()" style="background: none; border: 1px solid var(--border-bright); border-radius: 6px; padding: 4px 12px; font-size: 11px; color: var(--accent); cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; transition: all 0.2s; margin-right: 8px;">☀️ Light Mode</button>
+      <div class="meta-pill" id="freshness"><span class="pulse-dot"></span><span id="freshText">Loading…</span></div>
+      <div class="meta-pill" id="asOfDate">NAVs as of: —</div>
+      <a href="index.html" class="btn-ghost uc-nav-link">ETF Dashboard</a>
+      <a href="portfolio.html" class="btn-ghost uc-nav-link">Portfolio Builder</a>
+      <button class="btn-ghost" onclick="Auth.logout()" style="color: #ef4444; border: 1px solid rgba(239,68,68,0.3); border-radius: 6px; padding: 4px 12px; font-size: 11px; font-weight: 500;">Logout</button>
+    </div>
+  </div>
+</header>
+
+<section class="stats-bar">
+  <div class="stat-card"><span class="stat-value" id="statTotal">—</span><span class="stat-label">Funds shown</span></div>
+  <div class="stat-card"><span class="stat-value green" id="statStrong">—</span><span class="stat-label">🟢 Strong</span></div>
+  <div class="stat-card"><span class="stat-value yellow" id="statNeutral">—</span><span class="stat-label">🟡 Neutral</span></div>
+  <div class="stat-card"><span class="stat-value red" id="statWeak">—</span><span class="stat-label">🔴 Weak</span></div>
+  <div class="stat-card"><span class="stat-value" id="statSpy">—</span><span class="stat-label">S&amp;P 500 3M Return</span></div>
+  <div class="stat-card"><span class="stat-value" id="statNoData">—</span><span class="stat-label">Stale / no NAV</span></div>
+</section>
+
+<main class="main-content">
+  <nav class="tab-nav">
+    <button class="tab-btn active" data-tab="overview">📊 Overview</button>
+    <button class="tab-btn" data-tab="heatmap">🔥 Heatmap</button>
+    <button class="tab-btn" data-tab="rankings">🏆 Rankings</button>
+    <button class="tab-btn" data-tab="signals">📡 Signals</button>
+    <button class="tab-btn" data-tab="compare">📈 Performance Comparison</button>
+  </nav>
+
+  <div class="controls-row">
+    <div class="search-box">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" id="searchInput" placeholder="Search fund name or ISIN…" oninput="applyFilters()" />
+    </div>
+    <select id="houseFilter" onchange="applyFilters()"><option value="">All Fund Houses</option></select>
+    <select id="categoryFilter" onchange="applyFilters()"><option value="">All Categories</option></select>
+    <select id="assetFilter" onchange="applyFilters()"><option value="">All Asset Classes</option></select>
+    <select id="domicileFilter" onchange="applyFilters()">
+      <option value="">All Domiciles</option>
+      <option value="LU">Luxembourg</option>
+      <option value="IE">Ireland</option>
+      <option value="Other">Other</option>
+    </select>
+    <span class="results-count" id="resultsCount"></span>
+  </div>
+
+  <!-- OVERVIEW -->
+  <div class="tab-panel active" id="tab-overview">
+    <div class="panel-header uc-panel-header">
+      <div>
+        <h2>UCITS Fund Overview</h2>
+        <p class="panel-desc">Key facts from FT Markets (monthly). Fund size is ≈ USD, converted from GBP at the rate of its "as of" date. Click a fund to open its page.</p>
+      </div>
+      <button class="uc-download-btn" onclick="downloadTab('overview')">⬇ Download</button>
+    </div>
+    <div class="table-wrapper">
+      <table class="heatmap-table" id="overviewTable">
+        <thead><tr>
+          <th class="col-rank">#</th>
+          <th class="col-name" data-sort="name">Fund</th>
+          <th data-sort="fund_house">Fund House</th>
+          <th data-sort="category">Category</th>
+          <th data-sort="asset_class">Asset Class</th>
+          <th data-sort="domicile">Domicile</th>
+          <th data-sort="ocf_pct">Exp. Ratio</th>
+          <th data-sort="fund_size_usd">Fund Size</th>
+          <th data-sort="launch_date">Launch</th>
+          <th data-sort="latest_nav">Latest NAV</th>
+          <th data-sort="latest_date">NAV Date</th>
+        </tr></thead>
+        <tbody id="overviewBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- HEATMAP -->
+  <div class="tab-panel" id="tab-heatmap">
+    <div class="panel-header uc-panel-header">
+      <div>
+        <h2>Return Heatmap</h2>
+        <p class="panel-desc">Each fund's returns end on its own latest NAV date; 12M and longer are annualised. Signal is relative to the fund's asset class.</p>
+      </div>
+      <button class="uc-download-btn" onclick="downloadTab('heatmap')">⬇ Download</button>
+    </div>
+    <div class="table-wrapper">
+      <table class="heatmap-table" id="heatmapTable">
+        <thead><tr id="heatHeadRow"></tr></thead>
+        <tbody id="heatmapBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- RANKINGS -->
+  <div class="tab-panel" id="tab-rankings">
+    <div class="panel-header uc-panel-header">
+      <div>
+        <h2>Momentum Rankings by Asset Class</h2>
+        <p class="panel-desc">Top and bottom funds by momentum score within each asset class (stale funds excluded). Score = (1M × 0.2) + (3M × 0.3) + (6M × 0.3) + (12M × 0.2).</p>
+      </div>
+      <button class="uc-download-btn" onclick="downloadTab('rankings')">⬇ Download</button>
+    </div>
+    <div id="rankingsWrap"></div>
+  </div>
+
+  <!-- SIGNALS -->
+  <div class="tab-panel" id="tab-signals">
+    <div class="panel-header uc-panel-header">
+      <div>
+        <h2>Momentum Signals by Asset Class</h2>
+        <p class="panel-desc">Within each asset class: top third 🟢 Strong, middle third 🟡 Neutral, bottom third 🔴 Weak. Classes with fewer than 3 ranked funds show the rank only.</p>
+      </div>
+      <button class="uc-download-btn" onclick="downloadTab('signals')">⬇ Download</button>
+    </div>
+    <div id="signalsWrap"></div>
+  </div>
+
+  <!-- PERFORMANCE COMPARISON -->
+  <div class="tab-panel" id="tab-compare">
+    <div class="perf-chart-panel">
+      <div class="perf-chart-header">
+        <div class="perf-chart-title">
+          <span class="perf-chart-icon">📈</span>
+          <div>
+            <h3>Performance Comparison</h3>
+            <p>Normalised to 100 at the start of the range — pick up to 5 funds (search by name or ISIN)</p>
+          </div>
+        </div>
+        <div class="perf-inputs-row">
+          <input class="perf-input uc-pick-input" id="pickInput" list="fundOptions" placeholder="Type a fund name or ISIN…" />
+          <datalist id="fundOptions"></datalist>
+          <button class="perf-go-btn" onclick="addPick()">Add ▶</button>
+          <button class="uc-download-btn" onclick="downloadTab('compare')">⬇ Download</button>
+        </div>
+        <div class="uc-chips" id="pickChips"></div>
+      </div>
+      <div class="perf-timeframe-bar">
+        <div class="perf-timeframe-row" id="cmpPills">
+          <button class="perf-tf-btn" data-tf="1M">1 Month</button>
+          <button class="perf-tf-btn" data-tf="3M">3 Months</button>
+          <button class="perf-tf-btn" data-tf="6M">6 Months</button>
+          <button class="perf-tf-btn active" data-tf="1Y">1 Year</button>
+          <button class="perf-tf-btn" data-tf="3Y">3 Years</button>
+          <button class="perf-tf-btn" data-tf="5Y">5 Years</button>
+          <button class="perf-tf-btn" data-tf="custom">Custom Range</button>
+          <div class="perf-custom-dates" id="cmpCustomDates" style="display:none;">
+            <input type="date" id="cmpFrom" class="perf-date-input" onchange="runCompare()" />
+            <span class="perf-date-sep">to</span>
+            <input type="date" id="cmpTo" class="perf-date-input" onchange="runCompare()" />
+          </div>
+        </div>
+      </div>
+      <div class="perf-chart-area"><canvas id="cmpCanvas"></canvas></div>
+      <div class="perf-chart-footer" id="cmpFooter"></div>
+      <div class="table-wrapper uc-cmp-table">
+        <table class="heatmap-table">
+          <thead><tr><th class="col-name">Fund</th><th>ISIN</th><th>Start Date</th><th>End Date</th><th>Start NAV</th><th>End NAV</th><th>Total Return</th><th>Annualised</th></tr></thead>
+          <tbody id="cmpBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loading-card">
+    <div class="spinner"></div>
+    <p class="load-title">Fetching UCITS Data</p>
+    <p class="load-sub">Loading ucits/list.json…</p>
+  </div>
+</div>
+<div class="error-overlay" id="errorOverlay" style="display:none">
+  <div class="error-card">
+    <div class="error-icon">⚠️</div>
+    <h3>UCITS data not available</h3>
+    <p>The daily UCITS data file could not be loaded. Please try again shortly.</p>
+    <button onclick="location.reload()">Retry</button>
+  </div>
+</div>
+
+<script src="ucits-core.js?v=1"></script>
+<script src="ucits.js?v=1"></script>
+</body>
+</html>

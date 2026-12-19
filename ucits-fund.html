@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UCITS Fund | Armstrong Capital</title>
+  <meta name="description" content="Detailed ETF profile with performance charts, sector breakdown, holdings, and momentum analysis." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=1.3" />
+  <link rel="stylesheet" href="etf.css?v=1.4" />
+  <link rel="stylesheet" href="etf-report.css?v=10" />
+  <link rel="stylesheet" href="ucits.css?v=1" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="auth.js"></script>
+</head>
+<body>
+
+<!-- ═══════════ TOP NAV ═══════════ -->
+<nav class="etf-topnav">
+  <button class="etf-back-btn" onclick="window.location.href='ucits.html'">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+    Back to UCITS Funds
+  </button>
+  <div class="etf-topnav-right">
+    <div class="etf-nav-asof" id="navAsOf">As of: —</div>
+    <button id="themeToggleBtn" class="etf-theme-btn" onclick="toggleEtfTheme()">☀️ Light Mode</button>
+    <div class="etf-nav-brand">
+      <img src="armstrong_logo.jpg" alt="Armstrong Capital" />
+    </div>
+  </div>
+</nav>
+
+<!-- ═══════════ LOADING OVERLAY ═══════════ -->
+<div class="etf-loading-overlay" id="etfLoadingOverlay">
+  <div class="etf-loading-card">
+    <div class="spinner"></div>
+    <p class="load-title">Loading Fund Profile</p>
+    <p class="load-sub" id="etfLoadingSymbol">Fetching data…</p>
+  </div>
+</div>
+
+<!-- ═══════════ ERROR STATE ═══════════ -->
+<div class="etf-error-overlay" id="etfErrorOverlay" style="display:none;">
+  <div class="error-card">
+    <div class="error-icon">⚠️</div>
+    <h3 id="etfErrorTitle">Fund Not Found</h3>
+    <p id="etfErrorMsg">This fund is not in the UCITS list.</p>
+    <button onclick="window.location.href='ucits.html'">← Return to UCITS Funds</button>
+  </div>
+</div>
+
+<!-- ═══════════ HERO SECTION ═══════════ -->
+<section class="etf-hero" id="etfHero" style="display:none;">
+  <div class="etf-hero-glow" id="etfHeroGlow"></div>
+  <div class="etf-hero-inner">
+    <div class="etf-hero-top-row">
+      <div class="etf-ticker-block">
+        <span class="etf-ticker-big" id="etfTicker">—</span>
+        <div class="etf-badges-row">
+          <span class="etf-asset-badge" id="etfAssetBadge">—</span>
+          <span class="etf-cat-badge" id="etfCatBadge">—</span>
+          <span class="etf-signal-pill" id="etfSignalPill">—</span>
+        </div>
+      </div>
+      <div class="etf-fullname-block">
+        <h1 class="etf-fullname" id="etfFullName">—</h1>
+        <p class="etf-description" id="etfDescription"></p>
+      </div>
+      <button class="etf-download-btn" id="etfDownloadBtn" onclick="openPdfLeadModal()" title="Download the fund research profile (PDF)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        <span>PDF</span>
+      </button>
+    </div>
+    <!-- Key Metrics Strip -->
+    <div class="etf-metrics-strip" id="etfKeyMetrics"></div>
+  </div>
+</section>
+
+<!-- ═══════════ MAIN CONTENT ═══════════ -->
+<main class="etf-main" id="etfMain" style="display:none;">
+
+  <!-- ══ SECTION 1: Key Facts (FT Markets, monthly) ══ -->
+  <section class="etf-section" id="fundamentalsSection">
+    <div class="etf-section-header">
+      <div class="etf-section-title">
+        <span class="etf-section-icon">📋</span>
+        <h2>Key Facts</h2>
+      </div>
+    </div>
+    <div class="etf-fund-grid" id="fundamentalsGrid"></div>
+  </section>
+
+  <!-- ══ SECTION 2: Price Performance Chart ══ -->
+  <section class="etf-section" id="priceSection">
+    <div class="etf-section-header">
+      <div class="etf-section-title">
+        <span class="etf-section-icon">📈</span>
+        <h2>Price Performance</h2>
+      </div>
+      <div class="etf-chart-header-controls">
+        <div class="etf-compare-tabs-spacer"></div>
+        <div class="etf-tf-pills" id="etfTfPills">
+          <button class="etf-tf-btn" data-tf="1M" onclick="setEtfTf('1M')">1M</button>
+          <button class="etf-tf-btn" data-tf="3M" onclick="setEtfTf('3M')">3M</button>
+          <button class="etf-tf-btn" data-tf="6M" onclick="setEtfTf('6M')">6M</button>
+          <button class="etf-tf-btn active" data-tf="1Y" onclick="setEtfTf('1Y')">1Y</button>
+          <button class="etf-tf-btn" data-tf="3Y" onclick="setEtfTf('3Y')">3Y</button>
+          <button class="etf-tf-btn" data-tf="5Y" onclick="setEtfTf('5Y')">5Y</button>
+          <button class="etf-tf-btn" data-tf="All" onclick="setEtfTf('All')">All</button>
+          <button class="etf-tf-btn" data-tf="custom" onclick="setEtfTf('custom')">📅 Custom</button>
+        </div>
+        <div class="etf-compare-tabs" id="etfCompareTabs">
+          <span class="etf-compare-lbl">⚖️ Compare:</span>
+          <button class="etf-compare-btn" data-idx="SPY" onclick="toggleCompareIndex('SPY')">S&amp;P 500</button>
+          <button class="etf-compare-btn" data-idx="NDX" onclick="toggleCompareIndex('NDX')">Nasdaq-100</button>
+          <button class="etf-compare-btn" data-idx="NIFTY50" onclick="toggleCompareIndex('NIFTY50')">Nifty 50</button>
+          <button class="etf-compare-btn" data-idx="NIFTY500" onclick="toggleCompareIndex('NIFTY500')">Nifty 500</button>
+          <div class="uc-other-wrap" id="otherWrap">
+            <button class="etf-compare-btn" id="otherBtn" onclick="toggleOtherMenu(event)">Other ▾</button>
+            <div class="uc-other-menu" id="otherMenu"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="etf-custom-dates" id="etfCustomDates" style="display:none;">
+      <span class="etf-date-label">From</span>
+      <input type="date" id="etfFromDate" class="etf-date-input" onchange="renderPriceChart()" />
+      <span class="etf-date-label">To</span>
+      <input type="date" id="etfToDate" class="etf-date-input" onchange="renderPriceChart()" />
+    </div>
+    <div class="etf-price-chart-wrap">
+      <canvas id="priceChartCanvas"></canvas>
+    </div>
+    <div class="etf-chart-footer" id="priceChartFooter"></div>
+  </section>
+
+  <!-- ══ SECTION 2: Returns vs Benchmarks Table ══ -->
+  <section class="etf-section" id="returnsSection">
+    <div class="etf-section-header">
+      <div class="etf-section-title">
+        <span class="etf-section-icon">📊</span>
+        <h2>Returns vs Benchmarks</h2>
+      </div>
+      <p class="etf-section-desc">Trailing returns vs S&amp;P 500 (SPY) &amp; Nasdaq-100 over the fund's own dates (index close on or before each NAV date) &nbsp;·&nbsp; <strong>Periods above 1 year are annualized (CAGR)</strong></p>
+    </div>
+    <div class="etf-table-wrap">
+      <table class="etf-returns-table">
+        <thead>
+          <tr>
+            <th>Period</th>
+            <th id="returnColETF">Fund</th>
+            <th>S&amp;P 500</th>
+            <th>Nasdaq-100</th>
+            <th>vs S&amp;P 500</th>
+            <th>vs Nasdaq-100</th>
+          </tr>
+        </thead>
+        <tbody id="returnsTableBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ══ SECTION 5: Returns Heatmap ══ -->
+  <section class="etf-section" id="heatmapSection">
+    <div class="etf-section-header">
+      <div class="etf-section-title">
+        <span class="etf-section-icon">🔥</span>
+        <h2>Returns Heatmap</h2>
+      </div>
+      <p class="etf-section-desc">All trailing periods — fund returns vs S&amp;P 500 over the same dates</p>
+    </div>
+    <div class="etf-table-wrap">
+      <table class="etf-heatmap-table">
+        <thead>
+          <tr>
+            <th class="hm-row-label">Metric</th>
+            <th>1W</th><th>15D</th><th>1M</th><th>2M</th><th>3M</th>
+            <th>6M</th><th>9M</th><th>1Y</th><th>2Y</th><th>3Y</th><th>5Y</th><th>7Y</th><th>10Y</th>
+          </tr>
+        </thead>
+        <tbody id="heatmapRowBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ══ SECTION 6: Monthly Returns ══ -->
+  <section class="etf-section" id="monthlyReturnsSection">
+    <div class="etf-section-header">
+      <div class="etf-section-title">
+        <span class="etf-section-icon">🗓️</span>
+        <h2>Seasonality Analysis <span class="etf-h2-sub">(Monthly Returns)</span></h2>
+      </div>
+      <p class="etf-section-desc" id="monthlyReturnsDesc">Calendar-year monthly returns of this fund</p>
+    </div>
+    <div class="etf-table-wrap">
+      <table class="etf-monthly-table" id="monthlyReturnsTable">
+        <thead>
+          <tr id="monthlyReturnsHeadRow"></tr>
+        </thead>
+        <tbody id="monthlyReturnsBody"></tbody>
+      </table>
+    </div>
+    <p class="etf-chart-footer" id="monthlyReturnsFooter" style="text-align:left;"></p>
+    <div class="etf-bw-block" id="seasonalityBestWorst"></div>
+  </section>
+
+  <!-- ══ SECTION 8: Momentum Analysis ══ -->
+  <section class="etf-section" id="momentumSection">
+    <div class="etf-section-header">
+      <div class="etf-section-title">
+        <span class="etf-section-icon">⚡</span>
+        <h2>Momentum Analysis</h2>
+      </div>
+    </div>
+    <div class="etf-momentum-grid">
+
+      <!-- Gauge -->
+      <div class="etf-momentum-gauge-card">
+        <h3>Momentum Score</h3>
+        <div class="gauge-wrap">
+          <div class="gauge-arc">
+            <div class="gauge-arc-weak"></div>
+            <div class="gauge-arc-neutral"></div>
+            <div class="gauge-arc-strong"></div>
+          </div>
+          <div class="gauge-needle-wrap" id="gaugeNeedleWrap">
+            <div class="gauge-needle" id="gaugeNeedle"></div>
+          </div>
+          <div class="gauge-center-display">
+            <div class="gauge-score-val" id="gaugeScore">—</div>
+            <div class="gauge-score-label">Score</div>
+          </div>
+        </div>
+        <div class="gauge-zone-labels">
+          <span class="zone-weak">Weak</span>
+          <span class="zone-neutral">Neutral</span>
+          <span class="zone-strong">Strong</span>
+        </div>
+        <div id="momentumSignalBox"></div>
+        <p class="uc-momentum-note" id="momentumNote"></p>
+      </div>
+
+      <!-- Breakdown Table -->
+      <div class="etf-momentum-breakdown-card">
+        <h3>Score Breakdown</h3>
+        <p class="etf-section-desc">Weighted return contributions per period</p>
+        <table class="etf-breakdown-table">
+          <thead>
+            <tr>
+              <th>Period</th>
+              <th>Return</th>
+              <th>Weight</th>
+              <th>Contribution</th>
+            </tr>
+          </thead>
+          <tbody id="momentumBreakdownBody"></tbody>
+          <tfoot>
+            <tr id="momentumTotalRow" class="breakdown-total"></tr>
+          </tfoot>
+        </table>
+        <div class="methodology-note">
+          <strong>Formula:</strong> Score = (1M × 20%) + (3M × 30%) + (6M × 30%) + (12M × 20%)
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ══ SECTION 9: Risk Analysis ══ -->
+  <section class="etf-section" id="riskSection" style="display:none;">
+    <div class="etf-section-header">
+      <div class="etf-section-title">
+        <span class="etf-section-icon">🛡️</span>
+        <h2>Risk Analysis</h2>
+      </div>
+      <p class="etf-section-desc" id="riskSectionDesc"></p>
+    </div>
+
+    <div class="etf-risk-grid">
+      <div class="risk-metric-card">
+        <span class="risk-metric-lbl">Annualized Volatility</span>
+        <span class="risk-metric-val" id="riskStdDev">—</span>
+        <span class="risk-metric-sub">Std. deviation of monthly returns × √12</span>
+      </div>
+      <div class="risk-metric-card">
+        <span class="risk-metric-lbl">Sharpe Ratio</span>
+        <span class="risk-metric-val" id="riskSharpe">—</span>
+        <span class="risk-metric-sub">Return per unit of total risk</span>
+      </div>
+      <div class="risk-metric-card">
+        <span class="risk-metric-lbl">Sortino Ratio</span>
+        <span class="risk-metric-val" id="riskSortino">—</span>
+        <span class="risk-metric-sub">Return per unit of downside risk</span>
+      </div>
+      <div class="risk-metric-card">
+        <span class="risk-metric-lbl">Beta</span>
+        <span class="risk-metric-val" id="riskBeta">—</span>
+        <span class="risk-metric-sub" id="riskBetaSub">Sensitivity vs benchmark</span>
+      </div>
+      <div class="risk-metric-card">
+        <span class="risk-metric-lbl">Alpha (annualized)</span>
+        <span class="risk-metric-val" id="riskAlpha">—</span>
+        <span class="risk-metric-sub">Excess return vs CAPM expectation</span>
+      </div>
+      <div class="risk-metric-card">
+        <span class="risk-metric-lbl">Max Drawdown</span>
+        <span class="risk-metric-val" id="riskMaxDD">—</span>
+        <span class="risk-metric-sub" id="riskMaxDDSub">Peak-to-trough decline</span>
+      </div>
+      <div class="risk-metric-card">
+        <span class="risk-metric-lbl">Recovery Time</span>
+        <span class="risk-metric-val" id="riskRecovery">—</span>
+        <span class="risk-metric-sub" id="riskRecoverySub">Days to regain prior peak</span>
+      </div>
+      <div class="risk-metric-card risk-composite-card">
+        <span class="risk-metric-lbl">Composite Risk Score</span>
+        <span class="risk-metric-val" id="riskComposite">—</span>
+        <span class="risk-metric-sub" id="riskCompositeSub">0–100 weighted blend</span>
+      </div>
+    </div>
+
+    <div class="etf-risk-charts-row">
+      <div class="risk-chart-card">
+        <h3>Upside / Downside Capture</h3>
+        <div class="risk-chart-wrap-sm">
+          <canvas id="captureChartCanvas"></canvas>
+        </div>
+      </div>
+      <div class="risk-chart-card">
+        <h3>Drawdown History (3Y)</h3>
+        <div class="risk-chart-wrap-sm">
+          <canvas id="drawdownChartCanvas"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="risk-narrative-card">
+      <h3 class="risk-interp-heading" id="riskInterpHeading">Risk Profile Interpretation</h3>
+      <div class="risk-verdict-banner" id="riskVerdictBanner"></div>
+      <div id="riskNarrativeList" class="risk-interp-grid"></div>
+    </div>
+  </section>
+
+  <div class="etf-na-msg" id="riskNA" style="display:none;">
+    <span>🛡️</span>
+    <p id="riskNAText">Risk analysis is not available for this fund yet.</p>
+  </div>
+
+</main>
+
+<!-- ═══════════ PDF DOWNLOAD: lead-capture modal ═══════════ -->
+<div class="pdf-modal-overlay" id="pdfLeadModal" style="display:none;" onclick="handlePdfModalOverlayClick(event)">
+  <div class="pdf-modal-card">
+    <button class="pdf-modal-close" onclick="closePdfLeadModal()" title="Close (Esc)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
+    <div class="pdf-modal-header">
+      <span class="pdf-modal-icon">📄</span>
+      <h3>Download Fund Profile</h3>
+      <p>Enter your details so we can personalize this report</p>
+    </div>
+    <div class="pdf-modal-body">
+      <div class="pdf-input-group">
+        <label>RM Name</label>
+        <input type="text" id="pdfRmName" placeholder="e.g. Ashvin Patidar" />
+      </div>
+      <div class="pdf-input-group">
+        <label>Mobile Number</label>
+        <div class="pdf-phone-wrap">
+          <span class="pdf-phone-cc">+91</span>
+          <input type="tel" id="pdfRmMobile" placeholder="10-digit mobile number" maxlength="10" inputmode="numeric" />
+        </div>
+      </div>
+      <div class="pdf-input-group">
+        <label>Email ID</label>
+        <input type="email" id="pdfRmEmail" placeholder="abc@armstrong-cap.com" />
+      </div>
+      <div class="pdf-modal-error" id="pdfModalError" style="display:none;"></div>
+      <button class="pdf-goodtogo-btn" id="pdfGoodToGoBtn" onclick="handleGoodToGo()">Good to go</button>
+    </div>
+  </div>
+</div>
+
+<!-- PDF generation overlay: rocket launch sequence + status text -->
+<div class="pdf-status-overlay" id="pdfStatusOverlay" style="display:none;">
+  <div class="pdf-firework-layer" id="pdfFireworkLayer"></div>
+  <div class="pdf-rocket-rig" id="pdfRocketRig">
+    <div class="pdf-rocket-flame"></div>
+    <!-- Rocket shape modeled on the reference photo: tall narrow body, pointed
+         nose cone, orange band, twin side boosters — no flame baked in here,
+         ignition is a separate phase (the flame element above, toggled by class). -->
+    <svg class="pdf-rocket-svg" viewBox="0 0 60 140" width="26" height="60">
+      <path d="M30 4 C38 16, 41 30, 41 44 L41 100 L19 100 L19 44 C19 30, 22 16, 30 4 Z"
+            fill="#F2F4F7" stroke="#A7AEB9" stroke-width="1.3"/>
+      <rect x="19" y="70" width="22" height="10" fill="#E2622C"/>
+      <line x1="19" y1="44" x2="41" y2="44" stroke="#B9C0CA" stroke-width="1"/>
+      <path d="M12 58 C12 52, 15 48, 18 48 L18 106 L10 106 L10 58 Z"
+            fill="#D7DCE3" stroke="#A7AEB9" stroke-width="1.1"/>
+      <path d="M48 58 C48 52, 45 48, 42 48 L42 106 L50 106 L50 58 Z"
+            fill="#D7DCE3" stroke="#A7AEB9" stroke-width="1.1"/>
+      <rect x="17" y="98" width="26" height="8" rx="1.5" fill="#8B93A1"/>
+      <rect x="8" y="104" width="12" height="6" rx="1.5" fill="#6E7684"/>
+      <rect x="40" y="104" width="12" height="6" rx="1.5" fill="#6E7684"/>
+    </svg>
+  </div>
+  <div class="pdf-status-card" id="pdfStatusCard">
+    <div class="pdf-status-spinner"></div>
+    <span id="pdfStatusText">Generating your report…</span>
+  </div>
+</div>
+
+<!-- Off-screen render root — the report's A4 page divs are built here, captured
+     to canvas one page at a time, then assembled into the PDF. Kept in the DOM
+     (not display:none, which would break html2canvas measurement) but parked
+     far off-screen. -->
+<div id="pdfReportRoot" aria-hidden="true"></div>
+
+<script src="etf-pdf-report.js?v=10"></script>
+<script src="ucits-core.js?v=1"></script>
+<script src="ucits-fund.js?v=1"></script>
+<script src="ucits-pdf-report.js?v=1"></script>
+</body>
+</html>
